@@ -99,8 +99,8 @@ Then open `http://localhost:8040`: the sample site with the assistant on it.
 
 | Path | Shows |
 |---|---|
-| `server.py`, `server.ts` | Starts the call with the key and hands the page only what it needs; reads the transcript back |
-| `client/` | The call page (TypeScript): microphone closed while the agent speaks, tap to interrupt. Build with `npx tsc -p live-call/client` |
+| `server.py`, `server.ts` | Starts the call with the key and hands the page only what it needs; reads the cards and basket by id while the call is live; reads the transcript back |
+| `client/` | The call page (TypeScript): microphone closed while the agent speaks, tap to interrupt, product cards and the basket shown as the agent sends them. Build with `npx tsc -p live-call/client` |
 
 Live calls need your own LiveKit server saved in the workspace once.
 

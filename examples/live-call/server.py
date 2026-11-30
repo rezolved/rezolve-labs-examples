@@ -5,6 +5,10 @@ and answers with only what the page needs to join: the room's url, token and nam
 barge-in answer. After the caller hangs up, the page tells the server (POST /api/call/<sessionId>/ended) and the
 server reads the transcript back.
 
+While the call is live the agent sends only ids of the product cards it shows and of the basket (data channel). The
+page passes them to GET /api/cards and GET /api/basket, and the server reads the cards and basket lines with the
+secret key. Only sessions this server started can be read.
+
 At start it checks that the agent has a voice (a call on an agent without one is refused). The owner's live-call
 answers come from site-assistant.yaml in examples/, or site-setup/site-assistant.example.yaml: transportProviderId is
 the LiveKit server saved in the workspace (the newest saved one if it is empty), and bargeIn keeps the microphone
@@ -14,7 +18,7 @@ Build the page once, run the server, then open http://localhost:8790:
   npx tsc -p live-call/client
   uv run python live-call/server.py [--port 8790]
 """
-import json, os, pathlib, re, sys, time, urllib.error, urllib.request
+import json, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import yaml
@@ -73,7 +77,8 @@ if not SERVER_ID:
     SERVER_ID = newest["id"]
     print(f"transportProviderId is empty in {ANSWERS.name}: using the newest saved LiveKit server, "
           f"{newest['label']} ({SERVER_ID}). Put its id in the answers to choose it yourself.")
-started = set()  # the sessions this server started: the page may read back only these
+started = set()  # the sessions with a live call: the page may end only these
+known = set()  # every session this server started: the page may read cards and baskets of only these
 
 def start_call():
     """Starts the session with the secret key; returns only what the page needs to join, or None."""
@@ -83,6 +88,7 @@ def start_call():
         return None
     session = json.loads(body)["data"]
     started.add(session["sessionId"])
+    known.add(session["sessionId"])
     join = session["connection"]
     return {"sessionId": session["sessionId"], "url": join["url"], "token": join["token"], "roomName": join["roomName"],
             "bargeIn": BARGE_IN}
@@ -102,6 +108,16 @@ def read_transcript(session_id):
         time.sleep(3)
     return None
 
+def read_shopping(kind, session_id, item_id):
+    """Reads a card set (kind "suggestions") or a basket ("carts") by the id the agent sent: (status, body) for the page."""
+    if session_id not in known or not re.fullmatch(r"[\w-]+", item_id):
+        return 404, {"error": "No such call."}
+    status, _, body = labs("GET", f"/developer-platform/sessions/{session_id}/{kind}/{item_id}")
+    if status == 200:
+        return 200, json.loads(body)["data"]
+    # 404: unknown, other session, or a card set older than about 30 minutes. 503: brief, the page may ask again.
+    return (503 if status == 503 else 404), {"error": "Not available."}
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, status, body, kind="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -113,7 +129,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        file, kind = PAGE.get(self.path, (None, None))
+        url = urllib.parse.urlparse(self.path)
+        shopping = {"/api/cards": "suggestions", "/api/basket": "carts"}.get(url.path)
+        if shopping:
+            query = urllib.parse.parse_qs(url.query)
+            status, body = read_shopping(shopping, query.get("session", [""])[0], query.get("id", [""])[0])
+            return self.send(status, body)
+        file, kind = PAGE.get(url.path, (None, None))
         if file is None or not file.exists():
             return self.send(404, {"error": "Not found. Build the page first: npx tsc -p live-call/client"})
         self.send(200, file.read_bytes(), kind)
