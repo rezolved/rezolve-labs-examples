@@ -18,6 +18,9 @@
     #state { font-weight: 600; }
     body[data-state="speaking"] #state { color: var(--accent); }
     ol { padding-left: 1.2rem; }
+    .cards { display: flex; flex-wrap: wrap; gap: 0.75rem; list-style: none; padding: 0; }
+    .cards li { width: 8rem; font-size: 0.9rem; }
+    .cards img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.5rem; }
     li[data-who="caller"], li[data-who="user"] { opacity: 0.7; }
   </style>
 </head>
@@ -28,6 +31,11 @@
     <button id="call">Start a call</button>
     <button id="interrupt" hidden>Tap to interrupt</button>
     <button id="hangup" hidden>Hang up</button>
+    <div id="cards"></div>
+    <details id="basket-box" hidden>
+      <summary>Basket</summary>
+      <ul id="basket"></ul>
+    </details>
     <h2>Captions</h2>
     <ol id="captions" aria-live="polite"></ol>
     <h2>Transcript</h2>

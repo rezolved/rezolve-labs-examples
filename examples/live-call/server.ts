@@ -6,6 +6,10 @@
  * barge-in answer. After the caller hangs up, the page tells the server (POST /api/call/<sessionId>/ended) and the
  * server reads the transcript back.
  *
+ * While the call is live the agent sends only ids of the product cards it shows and of the basket (data channel). The
+ * page passes them to GET /api/cards and GET /api/basket, and the server reads the cards and basket lines with the
+ * secret key. Only sessions this server started can be read.
+ *
  * At start it checks that the agent has a voice. The owner's live-call answers come from site-assistant.yaml in
  * examples/, or site-setup/site-assistant.example.yaml: transportProviderId is the LiveKit server saved in the
  * workspace (the newest saved one if it is empty), and bargeIn keeps the microphone open while the agent speaks.
@@ -78,7 +82,8 @@ if (!SERVER_ID) {
   console.log(`transportProviderId is empty in ${basename(ANSWERS)}: `
     + `using the newest saved LiveKit server, ${newest.label} (${SERVER_ID}). Put its id in the answers to choose it yourself.`);
 }
-const started = new Set<string>(); // the sessions this server started: the page may read back only these
+const started = new Set<string>(); // the sessions with a live call: the page may end only these
+const known = new Set<string>(); // every session this server started: the page may read cards and baskets of only these
 
 /** Starts the session with the secret key; returns only what the page needs to join, or null. */
 async function startCall() {
@@ -87,6 +92,7 @@ async function startCall() {
   if (res.status !== 201) return null;
   const session = (await res.json()).data;
   started.add(session.sessionId);
+  known.add(session.sessionId);
   const join = session.connection;
   return { sessionId: session.sessionId, url: join.url, token: join.token, roomName: join.roomName, bargeIn: BARGE_IN };
 }
@@ -107,6 +113,15 @@ async function readTranscript(sessionId: string) {
   return null;
 }
 
+/** Reads a card set or a basket by the id the agent sent. Returns the status and body for the page, or a 404 for a session this server did not start. */
+async function readShopping(kind: "suggestions" | "carts", sessionId: string, id: string) {
+  if (!known.has(sessionId) || !/^[\w-]+$/.test(id)) return { status: 404, body: { error: "No such call." } };
+  const res = await labs("GET", `/developer-platform/sessions/${sessionId}/${kind}/${id}`);
+  if (res.status === 200) return { status: 200, body: (await res.json()).data };
+  // 404: unknown, other session, or a card set older than about 30 minutes. 503: brief, the page may ask again.
+  return { status: res.status === 503 ? 503 : 404, body: { error: "Not available." } };
+}
+
 function send(res: ServerResponse, status: number, body: unknown, kind = "application/json") {
   const data = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
   res.writeHead(status, { "Content-Type": kind, "Cache-Control": "no-store", "Content-Length": data.length });
@@ -115,7 +130,13 @@ function send(res: ServerResponse, status: number, body: unknown, kind = "applic
 
 createServer(async (req, res) => {
   if (req.method === "GET") {
-    const [file, kind] = PAGE[req.url ?? ""] ?? [];
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const shopping = { "/api/cards": "suggestions", "/api/basket": "carts" }[url.pathname] as "suggestions" | "carts" | undefined;
+    if (shopping) {
+      const answer = await readShopping(shopping, url.searchParams.get("session") ?? "", url.searchParams.get("id") ?? "");
+      return send(res, answer.status, answer.body);
+    }
+    const [file, kind] = PAGE[url.pathname] ?? [];
     if (!file || !existsSync(file)) return send(res, 404, { error: "Not found. Build the page first: npx tsc -p live-call/client" });
     return send(res, 200, readFileSync(file), kind);
   }
