@@ -65,9 +65,16 @@ export async function listen(o: Listening): Promise<Heard> {
   await warmMic();
   const ctx = context!;
   void ctx.resume();
+  let address: string; // after the microphone is allowed: in direct mode it holds a token that lasts a minute
+  try {
+    address = await listenUrl();
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    throw err;
+  }
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "pcm16");
-  const socket = new WebSocket(listenUrl());
+  const socket = new WebSocket(address);
   const early: ArrayBuffer[] = []; // audio from before the socket is ready, sent once it is
   let ready = false;
   node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {

@@ -7,6 +7,22 @@ sees the key and never calls Labs. `server-python/` and `server-node/` implement
 All paths are on the site's own origin. JSON bodies are UTF-8. Every `/api/*` request must come from an allowed
 origin (see [Who may call](#who-may-call)).
 
+> **No server: direct mode.** A static site can skip this server. Make an **agent key** (a publishable key tied to
+> the agent, with the site's addresses and a daily credit cap) and give it to the widget on its script tag:
+>
+> ```html
+> <script>window.siteAssistant = { title: "Ask Saltmarsh", prompts: ["What breads do you have?"],
+>   routes: [{ label: "Our breads", path: "/breads", aliases: [], anchorsAllowed: false }],
+>   pronunciations: [{ word: "Saltmarsh", sayAs: "Salt marsh" }] };</script>
+> <script type="module" src="/assistant/widget.js" data-labs-key="rzlb_live_pk_…" data-labs-agent="…"></script>
+> ```
+>
+> The widget then calls Labs itself (`client/direct.ts`) and shapes the answer exactly as this server does. Labs
+> enforces what the server would: the key reaches only its agent's chat, voice and microphone, only from the key's
+> websites, each visitor gets 6 questions and 12 clips a minute, and the key stops at its daily cap
+> (`402`, shown as `budget_reached`). What you give up: photos, clips made in advance (`out/clips/`), the owner's
+> alerts, and the first clip streaming (each clip is fetched whole, so the first starts a little later).
+
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/api/site` | The owner's settings the widget needs |
