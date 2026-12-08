@@ -93,6 +93,11 @@ export async function getSite(): Promise<Site> {
   return site;
 }
 
+/** Warm start: in direct mode, opens the chat before the first question needs it. The server's mode has nothing to do. */
+export function warmChat(): void {
+  labs?.warm();
+}
+
 /**
  * Asks a question, with a photo if there is one, and yields the answer's events as the server sends them (`chat`
  * first, `done` last). Nothing waits for the whole answer: each sentence is yielded the moment its line arrives.

@@ -51,7 +51,16 @@ let pronunciations: Pronunciation[] = [];
 let voice = "";
 
 export class Labs {
+  private spare: Promise<string | null> | null = null; // a chat opened ahead of the first question (warm start)
+
   constructor(private readonly d: Direct) {}
+
+  /** Warm start: opens a chat (free) while the visitor is still typing, so the first question doesn't wait for it. */
+  warm(): void {
+    this.spare ??= this.call("POST", "/developer-platform/chats", { agentId: this.d.agent })
+      .then(async (res) => (await res.json()).data.chatId as string)
+      .catch(() => null); // the first question opens one instead
+  }
 
   private async call(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
@@ -109,6 +118,10 @@ export class Labs {
   async *chat(text: string, chatId: string | null, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
     if (text.length > QUESTION_CHARS) throw new Refusal("too_long");
     let res: Response | null = null;
+    if (!chatId && this.spare) {
+      chatId = await this.spare;
+      this.spare = null;
+    }
     for (let tries = 0; !res; tries++) {
       if (!chatId) {
         const opened = await this.call("POST", "/developer-platform/chats", { agentId: this.d.agent }, signal);

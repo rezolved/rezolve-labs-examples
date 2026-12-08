@@ -14,13 +14,15 @@ origin (see [Who may call](#who-may-call)).
 > <script>window.siteAssistant = { title: "Ask Saltmarsh", prompts: ["What breads do you have?"],
 >   routes: [{ label: "Our breads", path: "/breads", aliases: [], anchorsAllowed: false }],
 >   pronunciations: [{ word: "Saltmarsh", sayAs: "Salt marsh" }] };</script>
-> <script type="module" src="/assistant/widget.js" data-labs-key="rzlb_live_pk_…" data-labs-agent="…"></script>
+> <script type="module" src="https://api.rezolvelabs.com/widget/v1/widget.js"
+>         data-labs-key="rzlb_live_pk_…" data-labs-agent="…"></script>
 > ```
 >
 > The widget then calls Labs itself (`client/direct.ts`) and shapes the answer exactly as this server does. Labs
 > enforces what the server would: the key reaches only its agent's chat, voice and microphone, only from the key's
 > websites, each visitor gets 6 questions and 12 clips a minute, and the key stops at its daily cap
-> (`402`, shown as `budget_reached`). What you give up: photos, clips made in advance (`out/clips/`), the owner's
+> (`402`, shown as `budget_reached`). Labs hosts the built widget at `/widget/v1/`, so there is nothing to build or
+> serve; to host your own copy, build `client/` and point `src` at your `widget.js`. What you give up: photos, clips made in advance (`out/clips/`), the owner's
 > alerts, and the first clip streaming (each clip is fetched whole, so the first starts a little later).
 
 | Method | Path | What it does |

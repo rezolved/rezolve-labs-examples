@@ -6,7 +6,7 @@
  * prompt chips, answers spoken in step with their text, the microphone loop, tap to interrupt, the welcome on the
  * first tap, the conversation kept across pages, consent, page navigation and #debug.
  */
-import { ApiError, cancel, chat, getSite, messageFor, transcript, type Link, type Site } from "./api.js";
+import { ApiError, cancel, chat, getSite, messageFor, transcript, warmChat, type Link, type Site } from "./api.js";
 import { Clipper, spoken } from "./clips.js";
 import { mark, showState, startTurn } from "./debug.js";
 import { hooks } from "./hooks.js";
@@ -487,12 +487,13 @@ class Widget {
     return ok;
   }
 
-  /** Warm start: on the first focus of an ask box or the microphone, load what the first spoken question needs. */
+  /** Warm start: on the first focus of an ask box or the microphone, load what the first question needs. */
   private warm(): void {
     if (this.warmed) return;
     this.warmed = true;
     mark("warm start");
     warmMic().catch(() => {}); // the resampler for the microphone
+    if (!this.chatId) warmChat(); // direct mode: the chat itself
   }
 
   // ---- the welcome, on the first tap
