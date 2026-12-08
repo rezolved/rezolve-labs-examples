@@ -8,8 +8,11 @@
  * Clips play in the order they were queued, never the order they arrive. A clip that is next with nothing playing
  * streams: the element points at /api/speech and starts on the first bytes. While a clip plays, the clips after it
  * are fetched, with at most 2 speech requests open at a time, so each is ready when its turn comes.
+ *
+ * In direct mode (direct.ts) a clip is a POST to Labs with the key, which an <audio> element can't send: every clip is
+ * fetched whole first, so the first one starts a little later.
  */
-import { speechUrl } from "./api.js";
+import { fetchSpeech, speechUrl, streamsSpeech } from "./api.js";
 import { mark } from "./debug.js";
 
 export const MAX_IN_FLIGHT = 2;
@@ -46,7 +49,7 @@ export class Player {
   }
 
   say(clip: Clip): void {
-    this.queue.push({ ...clip, url: speechUrl(clip.text) });
+    this.queue.push({ ...clip, url: streamsSpeech ? speechUrl(clip.text) : "" });
     this.pump();
   }
 
@@ -81,6 +84,7 @@ export class Player {
   private next(): void {
     const item = (this.current = this.queue.shift()!);
     if (this.blocked) return this.end(item, false);
+    if (!item.file && !streamsSpeech) item.file = this.fetchAhead(item);
     if (!item.file) {
       this.open++; // streams straight into the element
       this.streaming = true;
@@ -97,7 +101,7 @@ export class Player {
     this.open++;
     item.abort = new AbortController();
     try {
-      const res = await fetch(item.url, { signal: item.abort.signal });
+      const res = await fetchSpeech(item.text, item.abort.signal);
       mark(`clip fetched ${res.status} ${res.headers.get("X-Clip") ?? ""}: ${item.text.slice(0, 40)}`);
       return res.ok ? URL.createObjectURL(await res.blob()) : null;
     } catch {
