@@ -129,9 +129,15 @@ Then open `http://localhost:8050`. See `shop-assistant/README.md`.
 | `store-01-create` | Lists your stores; creates one (`"Name"`) or deletes the one in STORE_ID (`--delete`) | `STORE_ID` |
 | `store-02-catalogue` | Your catalogue CSV as the store's JSON records, uploaded as a job (`--replace` to overwrite) | — |
 | `store-03-shop` | Departments, a product, a basket, demonstration checkout, the order (`--no-checkout`) | an order in the store |
+| `store-03-shop-v2` | The same on a Commerce v2 store, through its Shop API: a product in stock, a basket, customer (with a mobile number), address, shipping, then a Rezolve Pay checkout and what the web page does next (`--no-checkout`) | an unpaid basket in the store |
 | `VERIFY.md` | A sheet for a store owner to confirm all of the above on their own account | — |
 
 A store owner can confirm all of it with `hosted-store/VERIFY.md`.
+
+`store-03-shop` is for stores on Commerce v1 (production today); `store-03-shop-v2` (`.py` and `.ts`) is for stores on
+v2 (demo). In v2 there is no demonstration card and baskets go through the store's own Shop API
+(`<storefrontUrl>shop-api`, GraphQL) rather than Labs: the script reads the store's `storefrontUrl` from Labs, and a
+shopper pays in Rezolve Pay's form on a web page.
 
 ## From nothing to a talking agent
 
